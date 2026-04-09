@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Search Is Coming Home</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="starfield"></canvas>
+  <div id="chart-container">
+    <h1 class="chart-title">The Search Is Coming Home</h1>
+    <p class="chart-subtitle">Exoplanet discoveries by distance from Earth, 2002–2025</p>
+
+    <div id="controls">
+      <button id="play-btn">Play</button>
+      <span id="year-label">2002</span>
+      <input id="scrubber" type="range" min="2002" max="2025" value="2002" />
+    </div>
+
+    <div id="chart"></div>
+  </div>
+
+  <div id="tooltip"></div>
+
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="starfield.js"></script>
+  <script src="chart.js"></script>
+</body>
+</html>

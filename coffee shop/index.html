@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Coffee Shop Comparison</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #faf8f5;
+    --card: #ffffff;
+    --accent: #6f4e37;
+    --accent-light: #c8956c;
+    --accent-pale: #f5ede6;
+    --text: #1a1208;
+    --muted: #7a6a5a;
+    --border: #e8ddd4;
+    --gold: #d4a017;
+    --green: #3a8c5c;
+    --red: #c0392b;
+    --radius: 12px;
+    --shadow: 0 2px 12px rgba(0,0,0,0.07);
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  header {
+    background: var(--accent);
+    color: white;
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; flex: 1; }
+  header h1 span { opacity: .6; font-weight: 400; font-size: 1rem; }
+
+  #search-box {
+    padding: 9px 16px;
+    border: none;
+    border-radius: 8px;
+    font-size: .95rem;
+    width: 240px;
+    background: rgba(255,255,255,0.15);
+    color: white;
+    outline: none;
+  }
+  #search-box::placeholder { color: rgba(255,255,255,0.6); }
+  #search-box:focus { background: rgba(255,255,255,0.25); }
+
+  /* ── Main layout ── */
+  main { max-width: 1280px; margin: 0 auto; padding: 24px 24px 60px; }
+
+  /* ── Filters ── */
+  #filters {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    margin-bottom: 20px;
+  }
+  .filter-label { font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+
+  .chip {
+    padding: 6px 14px; border-radius: 20px;
+    border: 1.5px solid var(--border); background: var(--card);
+    font-size: .85rem; cursor: pointer; transition: all .15s;
+    color: var(--muted);
+  }
+  .chip:hover { border-color: var(--accent-light); color: var(--accent); }
+  .chip.active { background: var(--accent); border-color: var(--accent); color: white; }
+
+  #sort-select {
+    margin-left: auto;
+    padding: 6px 12px; border-radius: 8px;
+    border: 1.5px solid var(--border); background: var(--card);
+    font-size: .85rem; color: var(--text); cursor: pointer;
+  }
+
+  /* ── Summary stats ── */
+  #stats-row {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px; margin-bottom: 24px;
+  }
+  .stat-card {
+    background: var(--card); border-radius: var(--radius);
+    padding: 16px 20px; box-shadow: var(--shadow);
+    border-left: 4px solid var(--accent-light);
+  }
+  .stat-card .val { font-size: 1.6rem; font-weight: 700; color: var(--accent); }
+  .stat-card .lbl { font-size: .78rem; color: var(--muted); margin-top: 2px; }
+
+  /* ── Tabs ── */
+  #tabs {
+    display: flex; gap: 4px; margin-bottom: 20px;
+    border-bottom: 2px solid var(--border);
+  }
+  .tab {
+    padding: 10px 20px; border: none; background: none;
+    font-size: .9rem; color: var(--muted); cursor: pointer;
+    border-bottom: 2px solid transparent; margin-bottom: -2px;
+    transition: all .15s;
+  }
+  .tab:hover { color: var(--accent); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+  /* ── Tab panels ── */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── Shop Cards ── */
+  #cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 16px;
+  }
+
+  .shop-card {
+    background: var(--card); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 20px;
+    border: 1.5px solid var(--border);
+    transition: transform .15s, box-shadow .15s;
+    cursor: pointer;
+    position: relative;
+  }
+  .shop-card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.1); }
+  .shop-card.selected { border-color: var(--accent); background: var(--accent-pale); }
+
+  .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+  .shop-name { font-size: 1.05rem; font-weight: 700; }
+  .shop-neighborhood { font-size: .78rem; color: var(--muted); margin-top: 2px; }
+  .overall-badge {
+    background: var(--accent); color: white;
+    padding: 4px 10px; border-radius: 20px;
+    font-size: .85rem; font-weight: 700; white-space: nowrap;
+  }
+
+  .metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .metric { }
+  .metric-name { font-size: .72rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .metric-bar-wrap { height: 5px; background: var(--border); border-radius: 3px; margin-top: 3px; }
+  .metric-bar { height: 5px; border-radius: 3px; background: var(--accent-light); transition: width .4s; }
+  .metric-val { font-size: .82rem; font-weight: 600; margin-top: 2px; }
+
+  .card-footer {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    padding-top: 12px; border-top: 1px solid var(--border);
+  }
+  .amenity-tag {
+    font-size: .72rem; padding: 3px 8px; border-radius: 4px;
+    background: var(--accent-pale); color: var(--accent);
+    font-weight: 500;
+  }
+  .price-tag {
+    font-size: .78rem; padding: 3px 8px; border-radius: 4px;
+    background: #eef6ee; color: var(--green); font-weight: 600;
+    margin-left: auto;
+  }
+
+  .compare-hint {
+    font-size: .72rem; color: var(--muted);
+    text-align: center; margin-top: 8px;
+  }
+  .selected-check {
+    position: absolute; top: 12px; right: 12px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--accent); color: white;
+    display: none; align-items: center; justify-content: center;
+    font-size: .7rem;
+  }
+  .shop-card.selected .selected-check { display: flex; }
+
+  /* ── Charts panel ── */
+  #charts-panel { }
+  .chart-section {
+    background: var(--card); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 24px; margin-bottom: 20px;
+  }
+  .chart-section h3 { font-size: 1rem; font-weight: 600; margin-bottom: 6px; }
+  .chart-section p.sub { font-size: .82rem; color: var(--muted); margin-bottom: 16px; }
+
+  .metric-picker { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .metric-btn {
+    padding: 5px 12px; border-radius: 6px;
+    border: 1.5px solid var(--border); background: var(--card);
+    font-size: .82rem; cursor: pointer; color: var(--muted);
+    transition: all .15s;
+  }
+  .metric-btn.active { background: var(--accent); border-color: var(--accent); color: white; }
+
+  canvas { max-height: 360px; }
+
+  /* ── Compare panel ── */
+  #compare-panel { }
+  .compare-instruction {
+    background: var(--accent-pale); border-radius: var(--radius);
+    padding: 16px 20px; color: var(--accent); font-size: .9rem;
+    margin-bottom: 20px; border: 1px solid #e4c9b0;
+  }
+  #compare-selects { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  #compare-selects select {
+    flex: 1; min-width: 180px;
+    padding: 10px 14px; border-radius: 8px;
+    border: 1.5px solid var(--border); background: var(--card);
+    font-size: .9rem; color: var(--text);
+  }
+  #compare-btn {
+    padding: 10px 24px; border-radius: 8px;
+    background: var(--accent); color: white; border: none;
+    font-size: .9rem; font-weight: 600; cursor: pointer;
+  }
+  #compare-btn:hover { background: #5a3e2b; }
+
+  #compare-result { display: none; }
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  @media (max-width: 600px) { .compare-grid { grid-template-columns: 1fr; } }
+
+  .compare-card {
+    background: var(--card); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 20px;
+    border-top: 4px solid var(--accent-light);
+  }
+  .compare-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 14px; }
+  .compare-row {
+    display: flex; justify-content: space-between;
+    padding: 8px 0; border-bottom: 1px solid var(--border);
+    font-size: .88rem;
+  }
+  .compare-row:last-child { border-bottom: none; }
+  .compare-row .label { color: var(--muted); }
+  .compare-row .value { font-weight: 600; }
+  .value.winner { color: var(--green); }
+  .value.loser { color: var(--red); }
+
+  .radar-wrap {
+    background: var(--card); border-radius: var(--radius);
+    box-shadow: var(--shadow); padding: 24px;
+    max-width: 520px; margin: 0 auto;
+  }
+  .radar-wrap h3 { font-size: 1rem; font-weight: 600; margin-bottom: 16px; text-align: center; }
+
+  /* ── No results ── */
+  #no-results {
+    text-align: center; padding: 60px 20px; color: var(--muted);
+    display: none;
+  }
+  #no-results h3 { font-size: 1.1rem; margin-bottom: 6px; color: var(--text); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>☕ Coffee Shop Comparison <span>Boston</span></h1>
+  <input type="text" id="search-box" placeholder="Search shops or neighborhoods..." />
+</header>
+
+<main>
+  <!-- Stats -->
+  <div id="stats-row"></div>
+
+  <!-- Filters -->
+  <div id="filters">
+    <span class="filter-label">Filter:</span>
+    <div id="neighborhood-chips"></div>
+    <div id="amenity-chips" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+    <select id="sort-select">
+      <option value="overall_rating">Sort: Overall Rating</option>
+      <option value="coffee_quality">Sort: Coffee Quality</option>
+      <option value="service_quality">Sort: Service</option>
+      <option value="atmosphere">Sort: Atmosphere</option>
+      <option value="value_score">Sort: Value</option>
+      <option value="avg_price">Sort: Price (Low→High)</option>
+      <option value="wait_time">Sort: Wait Time (Low→High)</option>
+      <option value="review_count">Sort: Most Reviewed</option>
+    </select>
+  </div>
+
+  <!-- Tabs -->
+  <div id="tabs">
+    <button class="tab active" data-tab="cards">Shop Cards</button>
+    <button class="tab" data-tab="charts">Charts</button>
+    <button class="tab" data-tab="compare">Compare</button>
+  </div>
+
+  <!-- Cards Panel -->
+  <div id="cards-panel" class="panel active">
+    <div id="cards-grid"></div>
+    <div id="no-results">
+      <h3>No shops found</h3>
+      <p>Try adjusting your search or filters</p>
+    </div>
+  </div>
+
+  <!-- Charts Panel -->
+  <div id="charts-panel" class="panel">
+    <div class="chart-section">
+      <h3>Shop Rankings</h3>
+      <p class="sub">Compare all shops on a selected metric</p>
+      <div class="metric-picker" id="bar-metric-picker"></div>
+      <canvas id="bar-chart"></canvas>
+    </div>
+    <div class="chart-section">
+      <h3>Price vs. Quality</h3>
+      <p class="sub">Bubble size = number of reviews</p>
+      <canvas id="bubble-chart"></canvas>
+    </div>
+  </div>
+
+  <!-- Compare Panel -->
+  <div id="compare-panel" class="panel">
+    <div class="compare-instruction">
+      Select two shops below — or click cards in the <strong>Shop Cards</strong> tab to pre-select them.
+    </div>
+    <div id="compare-selects">
+      <select id="select-a"><option value="">-- Shop A --</option></select>
+      <select id="select-b"><option value="">-- Shop B --</option></select>
+      <button id="compare-btn">Compare</button>
+    </div>
+    <div id="compare-result">
+      <div class="compare-grid" id="compare-cards"></div>
+      <div class="radar-wrap">
+        <h3>Metric Radar</h3>
+        <canvas id="radar-chart"></canvas>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ─────────────────────────────────────────────
+// Preloaded Data (aggregated from coffee_shop_reviews.csv)
+// ─────────────────────────────────────────────
+const SHOP_DATA = [{"name":"Central Perk","neighborhood":"Downtown","address":"123 Main St","city":"Boston","overall_rating":4.16,"coffee_quality":4.54,"service_quality":3.9,"atmosphere":4.35,"value_score":3.03,"avg_price":4.3,"wait_time":8.48,"review_count":139,"has_wifi":true,"has_outlets":true,"has_outdoor":true,"has_parking":true,"has_mobile":true,"reviews":[{"text":"Coffee tasted burnt. Great customer service. Crowded but welcoming.","date":"2025-08-21","rating":3.9},{"text":"Decent coffee, could be better. Baristas are amazing. Modern and clean.","date":"2025-09-29","rating":3.9},{"text":"Absolutely phenomenal! Best coffee I've ever had. The baristas really know their craft.","date":"2025-11-22","rating":4.8},{"text":"Disappointing experience. Coffee was lukewarm and overpriced. Won't be returning.","date":"2025-11-23","rating":2.8},{"text":"Average at best. Nothing special about the coffee but the WiFi is reliable.","date":"2025-11-24","rating":3.5}]},{"name":"Bean There","neighborhood":"Cambridge","address":"456 Elm Ave","city":"Boston","overall_rating":4.4,"coffee_quality":4.55,"service_quality":4.39,"atmosphere":4.66,"value_score":3.32,"avg_price":4.46,"wait_time":8.13,"review_count":112,"has_wifi":true,"has_outlets":true,"has_outdoor":false,"has_parking":true,"has_mobile":true,"reviews":[{"text":"Coffee tasted burnt. Staff was helpful and knowledgeable. Cozy atmosphere, perfect for working.","date":"2025-06-15","rating":4.4},{"text":"Best latte in the city. Baristas are amazing. Too noisy, hard to concentrate.","date":"2025-06-16","rating":4.2},{"text":"My favorite spot in Cambridge! Perfect atmosphere for studying. Coffee is consistently excellent.","date":"2025-11-22","rating":4.9},{"text":"Terrible service. Waited 20 minutes for a simple latte. Coffee was cold when it arrived.","date":"2025-11-23","rating":2.5},{"text":"Great study spot. The pour-over is exceptional. Staff remembers regular customers.","date":"2025-11-24","rating":4.6}]},{"name":"Brew & Co","neighborhood":"Back Bay","address":"789 Oak Blvd","city":"Boston","overall_rating":4.03,"coffee_quality":4.05,"service_quality":4.22,"atmosphere":3.57,"value_score":4.29,"avg_price":4.29,"wait_time":7.67,"review_count":101,"has_wifi":true,"has_outlets":true,"has_outdoor":false,"has_parking":true,"has_mobile":true,"reviews":[{"text":"Coffee tasted burnt. Friendly staff, quick service. Too noisy, hard to concentrate.","date":"2025-05-30","rating":4.1},{"text":"Great espresso, smooth and rich. Friendly staff, quick service. Beautiful space, great vibes.","date":"2025-06-05","rating":3.9},{"text":"Mediocre coffee but good value for the price. Decent for a quick caffeine fix.","date":"2025-11-22","rating":3.2},{"text":"Hidden gem! The cold brew is incredible. Fair prices for Back Bay.","date":"2025-11-23","rating":4.7},{"text":"Overpriced and underwhelming. The espresso was bitter and the pastries were stale.","date":"2025-11-24","rating":2.9}]},{"name":"The Daily Grind","neighborhood":"South End","address":"321 Pine St","city":"Boston","overall_rating":4.39,"coffee_quality":4.2,"service_quality":4.61,"atmosphere":4.44,"value_score":4.38,"avg_price":4.32,"wait_time":9.4,"review_count":111,"has_wifi":true,"has_outlets":true,"has_outdoor":false,"has_parking":true,"has_mobile":true,"reviews":[{"text":"Great espresso, smooth and rich. Staff was helpful and knowledgeable. Quiet and peaceful.","date":"2025-09-22","rating":4.7},{"text":"Best latte in the city. Long wait but worth it. Quiet and peaceful.","date":"2025-09-21","rating":4.6},{"text":"Love this place! The atmosphere is perfect and the coffee never disappoints.","date":"2025-11-22","rating":4.5},{"text":"Used to be better. Quality has declined recently. Still decent but not worth the trip.","date":"2025-11-23","rating":3.0},{"text":"Outstanding! The single-origin Ethiopian is to die for. Friendly staff and cozy vibes.","date":"2025-11-24","rating":4.8}]},{"name":"Caffeine Fix","neighborhood":"North End","address":"654 Maple Dr","city":"Boston","overall_rating":4.13,"coffee_quality":4.19,"service_quality":3.7,"atmosphere":4.62,"value_score":4.19,"avg_price":4.2,"wait_time":9.04,"review_count":145,"has_wifi":true,"has_outlets":true,"has_outdoor":false,"has_parking":true,"has_mobile":true,"reviews":[{"text":"Great espresso, smooth and rich. Service was slow today. Cozy atmosphere, perfect for working.","date":"2025-10-21","rating":4.2},{"text":"Great espresso, smooth and rich. Friendly staff, quick service. Modern and clean.","date":"2025-09-26","rating":3.8},{"text":"Charming spot in the North End. The Italian-style espresso is authentic and delicious.","date":"2025-11-22","rating":4.4},{"text":"Rude staff and terrible coffee. Way too crowded. Not worth the hassle.","date":"2025-11-23","rating":2.6},{"text":"Consistent quality and great location. Perfect for a morning pick-me-up.","date":"2025-11-24","rating":4.2}]},{"name":"Steamy Beans","neighborhood":"Beacon Hill","address":"987 Cedar Ln","city":"Boston","overall_rating":3.95,"coffee_quality":3.84,"service_quality":3.7,"atmosphere":4.64,"value_score":3.75,"avg_price":4.36,"wait_time":8.28,"review_count":85,"has_wifi":true,"has_outlets":true,"has_outdoor":true,"has_parking":true,"has_mobile":true,"reviews":[{"text":"Great espresso, smooth and rich. Staff was helpful and knowledgeable. Too noisy, hard to concentrate.","date":"2025-07-20","rating":3.8},{"text":"Decent coffee, could be better. Baristas are amazing. Cozy atmosphere, perfect for working.","date":"2025-05-25","rating":3.6},{"text":"Beacon Hill's best kept secret. The lavender latte is unique and delicious.","date":"2025-11-22","rating":4.6},{"text":"Hit or miss. Some days great, other days disappointing. Inconsistent quality.","date":"2025-11-23","rating":3.3},{"text":"Worst coffee shop experience ever. Burnt coffee, slow service, and overpriced.","date":"2025-11-24","rating":2.4}]},{"name":"Mug Life","neighborhood":"Fenway","address":"147 Birch Way","city":"Boston","overall_rating":4.47,"coffee_quality":4.64,"service_quality":4.19,"atmosphere":4.59,"value_score":4.42,"avg_price":4.18,"wait_time":8.18,"review_count":120,"has_wifi":true,"has_outlets":true,"has_outdoor":false,"has_parking":true,"has_mobile":true,"reviews":[{"text":"Best latte in the city. Staff was helpful and knowledgeable. Cozy atmosphere, perfect for working.","date":"2025-11-05","rating":4.4},{"text":"Coffee was okay, nothing special. Great customer service. Crowded but welcoming.","date":"2025-07-02","rating":4.2},{"text":"Perfection in a cup! The baristas are true artists. Worth every penny.","date":"2025-11-22","rating":4.9},{"text":"Good but crowded on game days. Coffee is solid, atmosphere can be hectic.","date":"2025-11-23","rating":3.8},{"text":"Great spot near Fenway. The nitro cold brew is smooth and refreshing.","date":"2025-11-24","rating":4.5}]},{"name":"Espresso Yourself","neighborhood":"Seaport","address":"258 Spruce Ct","city":"Boston","overall_rating":3.7,"coffee_quality":3.7,"service_quality":3.87,"atmosphere":3.73,"value_score":3.12,"avg_price":4.27,"wait_time":8.83,"review_count":108,"has_wifi":true,"has_outlets":true,"has_outdoor":true,"has_parking":true,"has_mobile":true,"reviews":[{"text":"Amazing coffee, perfectly brewed. Baristas are amazing. Modern and clean.","date":"2025-09-05","rating":4.0},{"text":"Excellent pour-over. Great customer service. Crowded but welcoming.","date":"2025-07-29","rating":3.3},{"text":"Trendy but average. More style than substance. Coffee is just okay.","date":"2025-11-22","rating":3.6},{"text":"Improved a lot recently! New roaster makes all the difference. Recommend the cortado.","date":"2025-11-23","rating":4.3},{"text":"Avoid the afternoon rush. Completely overwhelmed and quality suffers. Morning is better.","date":"2025-11-24","rating":2.7}]},{"name":"Java Junction","neighborhood":"Allston","address":"369 Willow St","city":"Boston","overall_rating":3.83,"coffee_quality":3.87,"service_quality":3.79,"atmosphere":4.01,"value_score":4.24,"avg_price":3.16,"wait_time":7.17,"review_count":35,"has_wifi":true,"has_outlets":true,"has_outdoor":true,"has_parking":true,"has_mobile":true,"reviews":[{"text":"Wow! They've really upped their game. Best visit yet. Highly recommend!","date":"2025-11-01","rating":4.7},{"text":"Decent coffee at great prices. Nothing fancy but reliable.","date":"2025-11-05","rating":3.5},{"text":"Love this spot! Perfect for studying with affordable great coffee.","date":"2025-11-10","rating":4.2},{"text":"Worst experience here. Long wait burnt coffee rude service. Very disappointing.","date":"2025-11-15","rating":2.4},{"text":"Bounced back nicely! Today's visit was excellent. Still a great value.","date":"2025-11-20","rating":4.3}]},{"name":"Perk Up","neighborhood":"Jamaica Plain","address":"741 Cherry Ave","city":"Boston","overall_rating":3.95,"coffee_quality":4.02,"service_quality":3.88,"atmosphere":4.2,"value_score":3.62,"avg_price":4.31,"wait_time":8.06,"review_count":35,"has_wifi":true,"has_outlets":true,"has_outdoor":true,"has_parking":true,"has_mobile":true,"reviews":[{"text":"Back on form! Excellent coffee and the pumpkin spice latte is amazing.","date":"2025-11-01","rating":4.4},{"text":"Good neighborhood cafe. Nothing extraordinary but consistently pleasant.","date":"2025-11-05","rating":3.8},{"text":"Reliable and welcoming. The staff remembers regulars which I appreciate.","date":"2025-11-10","rating":4.3},{"text":"Terrible visit. Everything went wrong. Cold coffee long wait wrong order.","date":"2025-11-15","rating":2.3},{"text":"Redeemed! Today was perfect. This is why I keep coming back. Great coffee!","date":"2025-11-20","rating":4.6}]},{"name":"Roast Masters","neighborhood":"Brookline","address":"852 Ash Blvd","city":"Boston","overall_rating":4.21,"coffee_quality":4.4,"service_quality":4.02,"atmosphere":4.3,"value_score":3.56,"avg_price":5.41,"wait_time":8.0,"review_count":35,"has_wifi":true,"has_outlets":true,"has_outdoor":true,"has_parking":true,"has_mobile":true,"reviews":[{"text":"Premium coffee experience. Perfect for impressing a date or client.","date":"2025-11-01","rating":4.6},{"text":"High-end and high-quality. Not everyday coffee but special occasion worthy.","date":"2025-11-05","rating":4.2},{"text":"Craft coffee at its finest. The baristas are true artists.","date":"2025-11-10","rating":4.4},{"text":"Not worth it today. Long wait mediocre coffee astronomical prices.","date":"2025-11-15","rating":3.1},{"text":"Perfect ending to my week! This is coffee excellence. Simply sublime.","date":"2025-11-20","rating":4.9}]},{"name":"The Grind House","neighborhood":"Somerville","address":"963 Oak Ct","city":"Boston","overall_rating":3.91,"coffee_quality":3.99,"service_quality":3.84,"atmosphere":4.07,"value_score":4.26,"avg_price":3.52,"wait_time":7.54,"review_count":35,"has_wifi":true,"has_outlets":true,"has_outdoor":true,"has_parking":true,"has_mobile":true,"reviews":[{"text":"Excellent! The seasonal menu is creative and the regular coffee is great too.","date":"2025-11-01","rating":4.5},{"text":"Good coffee shop. Does everything solidly without being exceptional.","date":"2025-11-05","rating":3.7},{"text":"Great spot! Coffee is excellent and the atmosphere is welcoming.","date":"2025-11-10","rating":4.3},{"text":"Terrible experience. Long wait cold coffee wrong order. Major issues.","date":"2025-11-15","rating":2.2},{"text":"Bounced back strong! Today was fantastic. Love this place when it's on.","date":"2025-11-20","rating":4.6}]}];
+
+// ─────────────────────────────────────────────
+// State
+// ─────────────────────────────────────────────
+let allShops = [], filteredShops = [];
+let activeNeighborhood = null;
+let activeAmenities = new Set();
+let sortKey = 'overall_rating';
+let searchQuery = '';
+let selectedShops = [];
+let barChart = null, bubbleChart = null, radarChart = null;
+let activeBarMetric = 'overall_rating';
+
+const METRICS = [
+  { key: 'overall_rating', label: 'Overall' },
+  { key: 'coffee_quality', label: 'Coffee' },
+  { key: 'service_quality', label: 'Service' },
+  { key: 'atmosphere', label: 'Atmosphere' },
+  { key: 'value_score', label: 'Value' },
+];
+
+const AMENITIES = [
+  { key: 'has_wifi', label: 'WiFi' },
+  { key: 'has_outlets', label: 'Outlets' },
+  { key: 'has_outdoor', label: 'Outdoor' },
+  { key: 'has_parking', label: 'Parking' },
+  { key: 'has_mobile', label: 'Mobile Order' },
+];
+
+const COLORS = [
+  '#6f4e37','#c8956c','#3a8c5c','#d4a017','#5b7fa6',
+  '#9b5ea2','#c0392b','#2980b9','#27ae60','#e67e22','#7f8c8d','#1abc9c'
+];
+
+// ─────────────────────────────────────────────
+// Render
+// ─────────────────────────────────────────────
+function stars(rating) {
+  const full = Math.floor(rating);
+  const half = rating - full >= 0.4;
+  let s = '★'.repeat(full);
+  if (half) s += '½';
+  return s;
+}
+
+function renderStats() {
+  const avgOverall = (allShops.reduce((a,s) => a+s.overall_rating, 0) / allShops.length).toFixed(2);
+  const totalReviews = allShops.reduce((a,s) => a+s.review_count, 0);
+  const best = allShops.reduce((a,b) => a.overall_rating > b.overall_rating ? a : b);
+  const cheapest = allShops.reduce((a,b) => a.avg_price < b.avg_price ? a : b);
+  const fastest = allShops.reduce((a,b) => a.wait_time < b.wait_time ? a : b);
+
+  document.getElementById('stats-row').innerHTML = `
+    <div class="stat-card"><div class="val">${allShops.length}</div><div class="lbl">Coffee Shops</div></div>
+    <div class="stat-card"><div class="val">${totalReviews.toLocaleString()}</div><div class="lbl">Total Reviews</div></div>
+    <div class="stat-card"><div class="val">${avgOverall}</div><div class="lbl">Avg Rating</div></div>
+    <div class="stat-card"><div class="val">${best.name}</div><div class="lbl">Top Rated</div></div>
+    <div class="stat-card"><div class="val">$${cheapest.avg_price}</div><div class="lbl">Most Affordable (${cheapest.name})</div></div>
+    <div class="stat-card"><div class="val">${fastest.wait_time}m</div><div class="lbl">Fastest Wait (${fastest.name})</div></div>
+  `;
+}
+
+function renderFilters() {
+  const neighborhoods = [...new Set(allShops.map(s => s.neighborhood))].sort();
+
+  const nc = document.getElementById('neighborhood-chips');
+  nc.innerHTML = '';
+  const all = document.createElement('button');
+  all.className = 'chip' + (activeNeighborhood === null ? ' active' : '');
+  all.textContent = 'All';
+  all.onclick = () => { activeNeighborhood = null; applyFilters(); };
+  nc.appendChild(all);
+
+  neighborhoods.forEach(n => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (activeNeighborhood === n ? ' active' : '');
+    b.textContent = n;
+    b.onclick = () => { activeNeighborhood = activeNeighborhood === n ? null : n; applyFilters(); };
+    nc.appendChild(b);
+  });
+
+  const ac = document.getElementById('amenity-chips');
+  ac.innerHTML = '';
+  AMENITIES.forEach(a => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (activeAmenities.has(a.key) ? ' active' : '');
+    b.textContent = a.label;
+    b.onclick = () => {
+      activeAmenities.has(a.key) ? activeAmenities.delete(a.key) : activeAmenities.add(a.key);
+      applyFilters();
+    };
+    ac.appendChild(b);
+  });
+}
+
+function applyFilters() {
+  filteredShops = allShops.filter(s => {
+    if (activeNeighborhood && s.neighborhood !== activeNeighborhood) return false;
+    for (const k of activeAmenities) if (!s[k]) return false;
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      if (!s.name.toLowerCase().includes(q) && !s.neighborhood.toLowerCase().includes(q)) return false;
+    }
+    return true;
+  });
+
+  const asc = ['avg_price', 'wait_time'].includes(sortKey);
+  filteredShops.sort((a, b) => asc ? a[sortKey] - b[sortKey] : b[sortKey] - a[sortKey]);
+
+  // Re-render filter chips
+  renderFilters();
+  renderCards();
+  renderBarChart();
+  renderBubbleChart();
+  populateCompareSelects();
+}
+
+function renderCards() {
+  const grid = document.getElementById('cards-grid');
+  const noRes = document.getElementById('no-results');
+  grid.innerHTML = '';
+
+  if (filteredShops.length === 0) { noRes.style.display = 'block'; return; }
+  noRes.style.display = 'none';
+
+  filteredShops.forEach((shop, idx) => {
+    const isSelected = selectedShops.includes(shop.name);
+    const card = document.createElement('div');
+    card.className = 'shop-card' + (isSelected ? ' selected' : '');
+    card.dataset.name = shop.name;
+
+    const amenityTags = AMENITIES.filter(a => shop[a.key])
+      .map(a => `<span class="amenity-tag">${a.label}</span>`).join('');
+
+    card.innerHTML = `
+      <div class="selected-check">✓</div>
+      <div class="card-header">
+        <div>
+          <div class="shop-name">${shop.name}</div>
+          <div class="shop-neighborhood">${shop.neighborhood} · ${shop.review_count} reviews</div>
+        </div>
+        <div class="overall-badge">⭐ ${shop.overall_rating}</div>
+      </div>
+      <div class="metrics">
+        ${METRICS.slice(1).map(m => `
+          <div class="metric">
+            <div class="metric-name">${m.label}</div>
+            <div class="metric-bar-wrap"><div class="metric-bar" style="width:${(shop[m.key]/5)*100}%"></div></div>
+            <div class="metric-val">${shop[m.key]}</div>
+          </div>
+        `).join('')}
+        <div class="metric">
+          <div class="metric-name">Wait</div>
+          <div class="metric-bar-wrap"><div class="metric-bar" style="width:${Math.min(shop.wait_time/20*100,100)}%;background:#e67e22"></div></div>
+          <div class="metric-val">${shop.wait_time} min</div>
+        </div>
+      </div>
+      <div class="card-footer">
+        ${amenityTags}
+        <span class="price-tag">$${shop.avg_price}/avg</span>
+      </div>
+      <div class="compare-hint" style="margin-top:8px;font-size:.72rem;color:var(--muted)">Click to compare</div>
+    `;
+
+    card.addEventListener('click', () => toggleSelectShop(shop.name));
+    grid.appendChild(card);
+  });
+}
+
+function toggleSelectShop(name) {
+  if (selectedShops.includes(name)) {
+    selectedShops = selectedShops.filter(n => n !== name);
+  } else {
+    if (selectedShops.length >= 2) selectedShops.shift();
+    selectedShops.push(name);
+  }
+  renderCards();
+  syncCompareSelects();
+}
+
+// ─────────────────────────────────────────────
+// Charts
+// ─────────────────────────────────────────────
+function renderBarMetricPicker() {
+  const wrap = document.getElementById('bar-metric-picker');
+  wrap.innerHTML = '';
+  METRICS.forEach(m => {
+    const b = document.createElement('button');
+    b.className = 'metric-btn' + (activeBarMetric === m.key ? ' active' : '');
+    b.textContent = m.label;
+    b.onclick = () => { activeBarMetric = m.key; renderBarMetricPicker(); renderBarChart(); };
+    wrap.appendChild(b);
+  });
+}
+
+function renderBarChart() {
+  const ctx = document.getElementById('bar-chart').getContext('2d');
+  const sorted = [...filteredShops].sort((a,b) => b[activeBarMetric] - a[activeBarMetric]);
+  const labels = sorted.map(s => s.name);
+  const data = sorted.map(s => s[activeBarMetric]);
+  const metric = METRICS.find(m => m.key === activeBarMetric);
+
+  if (barChart) barChart.destroy();
+  barChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: metric.label,
+        data,
+        backgroundColor: COLORS.slice(0, labels.length),
+        borderRadius: 6,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { min: 0, max: 5, ticks: { stepSize: 1 }, grid: { color: '#f0e8e0' } },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderBubbleChart() {
+  const ctx = document.getElementById('bubble-chart').getContext('2d');
+  if (bubbleChart) bubbleChart.destroy();
+
+  const datasets = filteredShops.map((s, i) => ({
+    label: s.name,
+    data: [{ x: s.avg_price, y: s.overall_rating, r: Math.sqrt(s.review_count) * 1.5 }],
+    backgroundColor: COLORS[i % COLORS.length] + 'bb',
+    borderColor: COLORS[i % COLORS.length],
+  }));
+
+  bubbleChart = new Chart(ctx, {
+    type: 'bubble',
+    data: { datasets },
+    options: {
+      responsive: true,
+      plugins: { legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } } },
+      scales: {
+        x: { title: { display: true, text: 'Avg Price ($)' }, grid: { color: '#f0e8e0' } },
+        y: { title: { display: true, text: 'Overall Rating' }, min: 3, max: 5, grid: { color: '#f0e8e0' } }
+      }
+    }
+  });
+}
+
+// ─────────────────────────────────────────────
+// Compare
+// ─────────────────────────────────────────────
+function populateCompareSelects() {
+  [document.getElementById('select-a'), document.getElementById('select-b')].forEach(sel => {
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">-- Select Shop --</option>';
+    allShops.forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.name; opt.textContent = s.name;
+      sel.appendChild(opt);
+    });
+    sel.value = cur;
+  });
+}
+
+function syncCompareSelects() {
+  if (selectedShops[0]) document.getElementById('select-a').value = selectedShops[0];
+  if (selectedShops[1]) document.getElementById('select-b').value = selectedShops[1];
+}
+
+function renderCompare() {
+  const nameA = document.getElementById('select-a').value;
+  const nameB = document.getElementById('select-b').value;
+  if (!nameA || !nameB || nameA === nameB) { alert('Please select two different shops.'); return; }
+
+  const a = allShops.find(s => s.name === nameA);
+  const b = allShops.find(s => s.name === nameB);
+
+  const fields = [
+    { label: 'Overall Rating', key: 'overall_rating', higherBetter: true },
+    { label: 'Coffee Quality', key: 'coffee_quality', higherBetter: true },
+    { label: 'Service', key: 'service_quality', higherBetter: true },
+    { label: 'Atmosphere', key: 'atmosphere', higherBetter: true },
+    { label: 'Value Score', key: 'value_score', higherBetter: true },
+    { label: 'Avg Price ($)', key: 'avg_price', higherBetter: false },
+    { label: 'Wait Time (min)', key: 'wait_time', higherBetter: false },
+    { label: 'Reviews', key: 'review_count', higherBetter: true },
+  ];
+
+  function winClass(aVal, bVal, higherBetter, isA) {
+    const aWins = higherBetter ? aVal > bVal : aVal < bVal;
+    if (aVal === bVal) return '';
+    return (isA ? aWins : !aWins) ? 'winner' : 'loser';
+  }
+
+  function makeCard(shop, other, isA) {
+    return `
+      <div class="compare-card">
+        <h3>${shop.name} <span style="color:var(--muted);font-weight:400;font-size:.85rem">(${shop.neighborhood})</span></h3>
+        ${fields.map(f => `
+          <div class="compare-row">
+            <span class="label">${f.label}</span>
+            <span class="value ${winClass(shop[f.key], other[f.key], f.higherBetter, isA)}">${shop[f.key]}</span>
+          </div>
+        `).join('')}
+        <div class="compare-row">
+          <span class="label">WiFi</span><span class="value">${shop.has_wifi ? '✓' : '✗'}</span>
+        </div>
+        <div class="compare-row">
+          <span class="label">Outdoor</span><span class="value">${shop.has_outdoor ? '✓' : '✗'}</span>
+        </div>
+        <div class="compare-row">
+          <span class="label">Parking</span><span class="value">${shop.has_parking ? '✓' : '✗'}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  document.getElementById('compare-cards').innerHTML = makeCard(a, b, true) + makeCard(b, a, false);
+
+  // Radar
+  const radarCtx = document.getElementById('radar-chart').getContext('2d');
+  if (radarChart) radarChart.destroy();
+
+  radarChart = new Chart(radarCtx, {
+    type: 'radar',
+    data: {
+      labels: ['Overall', 'Coffee', 'Service', 'Atmosphere', 'Value'],
+      datasets: [
+        {
+          label: a.name,
+          data: [a.overall_rating, a.coffee_quality, a.service_quality, a.atmosphere, a.value_score],
+          backgroundColor: COLORS[0] + '33',
+          borderColor: COLORS[0], pointBackgroundColor: COLORS[0], borderWidth: 2,
+        },
+        {
+          label: b.name,
+          data: [b.overall_rating, b.coffee_quality, b.service_quality, b.atmosphere, b.value_score],
+          backgroundColor: COLORS[2] + '33',
+          borderColor: COLORS[2], pointBackgroundColor: COLORS[2], borderWidth: 2,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: { r: { min: 0, max: 5, ticks: { stepSize: 1, backdropColor: 'transparent' } } },
+      plugins: { legend: { position: 'bottom' } }
+    }
+  });
+
+  document.getElementById('compare-result').style.display = 'block';
+}
+
+// ─────────────────────────────────────────────
+// Tabs
+// ─────────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(tab.dataset.tab + '-panel').classList.add('active');
+    if (tab.dataset.tab === 'charts') { renderBarChart(); renderBubbleChart(); }
+  });
+});
+
+// ─────────────────────────────────────────────
+// Search + Sort
+// ─────────────────────────────────────────────
+document.getElementById('search-box').addEventListener('input', e => {
+  searchQuery = e.target.value;
+  applyFilters();
+});
+
+document.getElementById('sort-select').addEventListener('change', e => {
+  sortKey = e.target.value;
+  applyFilters();
+});
+
+document.getElementById('compare-btn').addEventListener('click', renderCompare);
+
+// ─────────────────────────────────────────────
+// Init
+// ─────────────────────────────────────────────
+allShops = SHOP_DATA;
+filteredShops = [...allShops].sort((a,b) => b.overall_rating - a.overall_rating);
+
+renderStats();
+renderFilters();
+renderCards();
+renderBarMetricPicker();
+renderBarChart();
+renderBubbleChart();
+populateCompareSelects();
+</script>
+</body>
+</html>
