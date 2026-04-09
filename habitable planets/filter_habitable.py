@@ -173,6 +173,7 @@ def print_results(habitable, total):
 
 
 if __name__ == "__main__":
+    # Load the dataset, apply habitability filters, and print a summary table.
     data_path = os.path.normpath(DATA_PATH)
     if not os.path.exists(data_path):
         raise FileNotFoundError(f"Data file not found: {data_path}")
